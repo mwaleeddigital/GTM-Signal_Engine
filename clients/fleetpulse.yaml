@@ -1,0 +1,36 @@
+# Client: fleet-safety telematics for small and mid-size trucking companies in North America.
+client: fleetpulse
+name: Fleetpulse
+market: NA
+offering: >
+  Dash cams and driver-safety scoring for trucking fleets of 20 to 500 trucks,
+  aimed at lowering accident rates and insurance premiums.
+
+icp:
+  countries: [US, CA]
+  employees: [25, 800]
+  industries:
+    trucking: 40
+    logistics: 30
+    construction: 20
+    wholesale: 15
+  tech_any: [samsara-competitor, eld-basic, spreadsheets]
+  exclude_industries: [freight broker]
+
+personas:
+  - name: Safety leader
+    titles: [safety director, director of safety, safety manager, head of safety]
+    weight: 10
+  - name: Owner / operator
+    titles: [owner, president, ceo, founder]
+    weight: 8
+  - name: Fleet manager
+    titles: [fleet manager, operations manager, transportation manager]
+    weight: 6
+
+signals:
+  safety_score_drop: [35, 60]
+  hiring_drivers: [15, 30]
+  insurance_renewal: [25, 45]
+  new_authority: [15, 90]
+  funding: [5, 120]

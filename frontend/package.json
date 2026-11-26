@@ -1,0 +1,17 @@
+{
+  "name": "signal-engine-dashboard",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs"
+  },
+  "devDependencies": {
+    "@tailwindcss/cli": "^4",
+    "alpinejs": "^3",
+    "echarts": "^6",
+    "esbuild": "^0.25",
+    "lucide": "^0",
+    "tailwindcss": "^4",
+    "@fontsource-variable/geist": "^5"
+  }
+}

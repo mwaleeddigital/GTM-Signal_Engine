@@ -1,0 +1,22 @@
+[project]
+name = "signal-engine"
+version = "0.1.0"
+description = "Multi-client outbound targeting: signal sourcing, enrichment waterfall, validation, segmentation, deliverability monitoring and a conversion feedback loop."
+requires-python = ">=3.10"
+dependencies = ["requests>=2.31", "PyYAML>=6.0", "python-dotenv>=1.0"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+dns = ["dnspython>=2.6"]
+
+[project.scripts]
+signal-engine = "signal_engine.cli:main"
+
+[tool.setuptools.package-data]
+signal_engine = ["templates/*.html"]
+
+[tool.setuptools.packages.find]
+include = ["signal_engine*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

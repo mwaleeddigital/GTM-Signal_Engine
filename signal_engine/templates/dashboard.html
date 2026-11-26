@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signal Engine</title>
+<script>
+  (function () {
+    var t = null;
+    try { t = localStorage.getItem("se-theme"); } catch (e) {}
+    document.documentElement.dataset.theme = t || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  })();
+</script>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<script type="application/json" id="dashboard-data">__DATA__</script>
+<div class="glow" aria-hidden="true"></div>
+
+<div x-data="dashboard()" x-cloak class="relative z-[1]">
+
+  <!-- Floating nav with client switcher -->
+  <div class="sticky top-3 z-20 px-3 sm:top-5">
+    <nav class="mx-auto flex w-full max-w-[680px] items-center justify-between gap-2 rounded-full px-2 py-1.5 backdrop-blur-xl" style="background: color-mix(in srgb, var(--panel) 78%, transparent); box-shadow: 0 0 0 1px var(--hair), var(--shadow)" aria-label="Clients">
+      <a href="#top" class="flex shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-2 sm:pr-3">
+        <span class="grid size-7 place-items-center rounded-full bg-ink text-page"><i data-lucide="radar" class="size-[15px]"></i></span>
+        <span class="hidden text-[13.5px] font-medium tracking-[-0.02em] sm:inline">Signal Engine</span>
+      </a>
+      <div class="seg min-w-0" role="group" aria-label="Client">
+        <template x-for="cl in data.clients" :key="cl.slug">
+          <button :aria-pressed="active === cl.slug" @click="select(cl.slug)" class="flex items-center gap-1.5 !px-2.5 sm:!px-3">
+            <span class="size-1.5 shrink-0 rounded-full" :style="`background:${statusColor(clientHealth(cl))}`"></span>
+            <span x-text="cl.name"></span>
+          </button>
+        </template>
+      </div>
+      <button @click="toggleTheme()" class="grid size-8 shrink-0 place-items-center rounded-full text-ink-2 transition-colors duration-300 hover:bg-sunk" :aria-label="theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'">
+        <i :data-lucide="theme === 'dark' ? 'sun' : 'moon'" class="size-4"></i>
+      </button>
+    </nav>
+  </div>
+
+  <main id="top" class="mx-auto max-w-[1200px] px-4 pb-24 pt-14 sm:px-8 sm:pt-20">
+
+    <!-- Intro -->
+    <header class="rise max-w-[800px]">
+      <span class="pill"><span class="font-medium text-ink" x-text="c.name"></span><span x-text="`${c.market}, selling into ${c.countries.join(', ')}`"></span></span>
+      <h1 class="mt-5 text-[2.1rem] font-medium leading-[1.08] tracking-[-0.045em] sm:text-[3rem]">
+        <template x-if="c.kpis.lift"><span x-text="`Signal targeting booked ${c.kpis.meetings_signal.toFixed(1)} meetings per 100 touches. Basic filters booked ${c.kpis.meetings_baseline.toFixed(1)}.`"></span></template>
+        <template x-if="!c.kpis.lift"><span>Run a campaign to compare targeting.</span></template>
+      </h1>
+      <p class="lede mt-4 text-[15px] leading-relaxed" x-text="c.offering"></p>
+    </header>
+
+    <!-- Bento -->
+    <section class="mt-12 grid grid-cols-1 gap-4 lg:grid-cols-12" aria-label="Overview">
+      <div class="shell rise lg:col-span-8" style="animation-delay:80ms">
+        <div class="core h-full p-5 sm:p-6">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 class="h2">Buying signals, last 120 days</h2>
+              <p class="mt-1 max-w-[56ch] text-[13px] text-ink-3" x-text="heroView === 'timeline' ? 'Every signal at this client\'s tier A and B accounts, up to today (dashed line). Solid dots still carry most of their weight; faded ones are going cold.' : 'The same signals counted per 15-day window. A darker right edge means the type is picking up now. Hover a cell for the count.'"></p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="pill num" x-text="`${n(c.timeline.length)} signals`"></span>
+              <div class="seg" role="group" aria-label="Chart view">
+                <button type="button" :aria-pressed="heroView === 'timeline'" @click="setHero('timeline')">Timeline</button>
+                <button type="button" :aria-pressed="heroView === 'heat'" @click="setHero('heat')">By fortnight</button>
+              </div>
+            </div>
+          </div>
+          <div x-show="heroView === 'timeline'" x-ref="timeline" class="mt-4 h-[300px] w-full lg:h-[520px]" role="img" :aria-label="`Timeline of ${c.timeline.length} buying signals`"></div>
+          <div x-show="heroView === 'heat'" x-cloak class="mt-6">
+            <div class="flex flex-wrap gap-x-4 gap-y-1.5" x-html="heatLegend(c.heat.legend)"></div>
+            <div class="mt-5 [--heat-label:104px] sm:[--heat-label:160px] [&_.h-8]:h-9 lg:[&_.h-8]:h-[66px]"
+                 x-html="heatmap(c.heat.rows, c.heat.cols, c.heat.cells, {levels: c.heat.levels, fmt: (v) => `${v} signal${v === 1 ? '' : 's'}`, title: (r, k) => ` in the 15 days from ${c.heat.cols[k]}`, thin: true})"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-4 lg:col-span-4">
+        <div class="shell rise" style="animation-delay:160ms">
+          <div class="core p-5 sm:p-6">
+            <p class="label">Meetings per 100 touches</p>
+            <div class="mt-2 flex items-center gap-3">
+              <p class="text-[2.6rem] font-medium leading-none tracking-[-0.05em] num" x-text="c.kpis.lift ? `${c.kpis.lift.toFixed(1)}×` : '–'"></p>
+              <span x-show="c.kpis.lift" x-html="delta(`${Math.round((c.kpis.lift - 1) * 100)}%`, c.kpis.lift >= 1)"></span>
+            </div>
+            <p class="mt-2 text-[13px] text-ink-3">Signal targeting against basic filters</p>
+            <div class="mt-5 space-y-3">
+              <template x-for="r in [{label: 'Basic filters', v: c.kpis.meetings_baseline, best: false}, {label: 'Signal targeting', v: c.kpis.meetings_signal, best: true}]" :key="r.label">
+                <div>
+                  <div class="flex items-baseline justify-between text-[13px]"><span class="text-ink-2" x-text="r.label"></span><span class="num font-medium" x-text="r.v.toFixed(1)"></span></div>
+                  <div class="track mt-1.5"><div class="bar" :class="r.best ? 'bg-accent' : 'bg-mute'" :style="`width:${w(r.v, Math.max(c.kpis.meetings_baseline, c.kpis.meetings_signal))}%`"></div></div>
+                </div>
+              </template>
+            </div>
+          </div>
+        </div>
+
+        <div class="shell rise" style="animation-delay:240ms">
+          <div class="core flex items-center gap-4 p-5 sm:p-6">
+            <span class="grid size-11 shrink-0 place-items-center rounded-full" style="background:var(--accent-soft)"><i data-lucide="rss" class="size-5 text-accent"></i></span>
+            <div>
+              <p class="label">Not in the database</p>
+              <p class="mt-0.5 text-[1.9rem] font-medium leading-none tracking-[-0.04em] num" x-text="c.run.signal_only_in_targets"></p>
+              <p class="mt-1.5 text-[13px] text-ink-3">Tier A and B accounts found only through signal feeds</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="shell rise flex-1" style="animation-delay:320ms">
+          <dl class="core grid h-full grid-cols-2">
+            <template x-for="(s, i) in c.kpi_list.filter((k) => ['Accounts in market', 'Verified emails', 'Cost per verified contact', 'Days to send the list'].includes(k.label))" :key="s.label">
+              <div class="flex flex-col justify-center px-5 py-4" :style="`box-shadow: ${i % 2 ? 'inset 1px 0 0 var(--hair)' : 'none'}${i > 1 ? ', inset 0 1px 0 var(--hair)' : ''}`">
+                <dt class="label" x-text="s.label"></dt>
+                <dd class="mt-1 text-[1.35rem] font-medium tracking-[-0.03em] num" x-text="s.value"></dd>
+                <dd class="text-[12px] text-ink-3" x-text="s.note"></dd>
+              </div>
+            </template>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- Test -->
+    <section id="test" class="mt-24 scroll-mt-24" aria-labelledby="test-h">
+      <div class="max-w-[680px]">
+        <h2 id="test-h" class="text-[1.6rem] font-medium tracking-[-0.035em]">Signals against basic filters</h2>
+        <p class="lede mt-2">Same send volume, same verification and personas. The only difference is which accounts were picked.</p>
+      </div>
+      <div class="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div class="panel p-6 lg:col-span-7">
+          <div class="flex flex-wrap gap-2">
+            <span class="pill"><span class="size-2 rounded-full bg-mute"></span>Basic filters</span>
+            <span class="pill"><span class="size-2 rounded-full bg-accent"></span>Signal targeting</span>
+          </div>
+          <div class="mt-6 grid grid-cols-1 gap-x-8 gap-y-7 sm:grid-cols-2">
+            <template x-for="m in c.cohort_metrics" :key="m.label">
+              <div>
+                <p class="text-[13px] text-ink-2" x-text="m.label"></p>
+                <div class="mt-2.5 space-y-2">
+                  <div class="flex items-center gap-3"><div class="track flex-1"><div class="bar bg-mute" :style="`width:${rel(m.baseline, m)}%`"></div></div><span class="w-12 text-right text-[12.5px] num text-ink-2" x-text="m.fmt === 'pct' ? pct(m.baseline) : m.baseline.toFixed(1)"></span></div>
+                  <div class="flex items-center gap-3"><div class="track flex-1"><div class="bar bg-accent" :style="`width:${rel(m.signal, m)}%`"></div></div><span class="w-12 text-right text-[12.5px] font-medium num" x-text="m.fmt === 'pct' ? pct(m.signal) : m.signal.toFixed(1)"></span></div>
+                </div>
+                <p class="mt-2 text-[12px] text-ink-3" x-show="m.note" x-text="m.note"></p>
+              </div>
+            </template>
+          </div>
+        </div>
+        <div class="panel p-6 lg:col-span-5">
+          <h3 class="h2">What converts</h3>
+          <p class="mt-1 text-[13px] text-ink-3">Positive reply or booked call, by the account's strongest signal. The thin line is the 90% range.</p>
+          <ul class="mt-6 space-y-4">
+            <template x-for="r in c.by_signal" :key="r.key">
+              <li>
+                <div class="flex items-baseline justify-between gap-3 text-[13px]"><span class="truncate text-ink-2" x-text="c.signal_labels[r.key] || r.key"></span><span class="num whitespace-nowrap"><span class="font-medium" x-text="pct(r.rate)"></span> <span class="text-ink-3" x-text="`n=${r.touches}`"></span></span></div>
+                <div class="relative mt-1.5">
+                  <div class="track"><div class="bar" :class="r.key === 'fit-only' ? 'bg-mute' : 'bg-accent'" :style="`width:${(r.rate / c.conv_max) * 100}%`"></div></div>
+                  <div class="absolute top-1/2 h-px -translate-y-1/2 bg-ink-3/70" :style="`left:${(r.ci_low / c.conv_max) * 100}%; width:${((r.ci_high - r.ci_low) / c.conv_max) * 100}%`"></div>
+                </div>
+              </li>
+            </template>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- Weights -->
+    <section id="weights" class="mt-24 scroll-mt-24" aria-labelledby="w-h">
+      <div class="max-w-[680px]">
+        <h2 id="w-h" class="text-[1.6rem] font-medium tracking-[-0.035em]">Signal weights for the next build</h2>
+        <p class="lede mt-2">Each weight is re-estimated from how much better that signal converted than fit-only accounts. <code class="rounded-md bg-sunk px-1.5 py-0.5 text-[12.5px]">signal-engine learn --apply</code> writes the confident changes back to this client's config.</p>
+      </div>
+      <div class="shell mt-8">
+        <div class="core overflow-x-auto">
+          <table class="tbl min-w-[720px]">
+            <thead><tr><th>Signal</th><th class="r">Touches</th><th class="r">Converted</th><th class="w-[24%]">Lift over fit-only</th><th class="r">Weight now</th><th class="r">Next build</th><th>Evidence</th></tr></thead>
+            <tbody>
+              <template x-for="wt in c.weights" :key="wt.signal">
+                <tr>
+                  <td class="font-medium" x-text="c.signal_labels[wt.signal] || wt.signal"></td>
+                  <td class="r" x-text="wt.touches"></td>
+                  <td class="r" x-text="pct(wt.rate)"></td>
+                  <td><div class="flex items-center gap-3"><div class="track flex-1"><div class="bar bg-accent" :style="`width:${w(wt.lift_vs_fit_only, c.weights[0].lift_vs_fit_only)}%`"></div></div><span class="w-12 text-right num" x-text="`${wt.lift_vs_fit_only.toFixed(2)}×`"></span></div></td>
+                  <td class="r text-ink-2" x-text="wt.current_weight"></td>
+                  <td class="r">
+                    <span class="font-medium" x-text="wt.recommended_weight"></span>
+                    <span class="ml-1 rounded-full px-1.5 py-px text-[11px]" x-show="wt.recommended_weight !== wt.current_weight"
+                          :class="wt.recommended_weight > wt.current_weight ? 'text-good' : 'text-crit'"
+                          :style="`background:${wt.recommended_weight > wt.current_weight ? 'color-mix(in srgb, var(--good) 12%, transparent)' : 'color-mix(in srgb, var(--crit) 12%, transparent)'}`"
+                          x-text="(wt.recommended_weight > wt.current_weight ? '+' : '') + (wt.recommended_weight - wt.current_weight)"></span>
+                  </td>
+                  <td><span class="chip"><span class="size-1.5 rounded-full" :style="`background:${statusColor(wt.confidence)}`"></span><span x-text="wt.confidence"></span></span></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <template x-for="block in [{title: 'By persona', rows: c.by_persona}, {title: 'By industry', rows: c.by_industry}]" :key="block.title">
+          <div class="panel p-6">
+            <h3 class="h2" x-text="block.title"></h3>
+            <ul class="mt-5 space-y-4">
+              <template x-for="r in block.rows" :key="r.key">
+                <li>
+                  <div class="flex items-baseline justify-between gap-3 text-[13px]"><span class="truncate capitalize text-ink-2" x-text="r.key"></span><span class="num whitespace-nowrap"><span class="font-medium" x-text="pct(r.rate)"></span> <span class="text-ink-3" x-text="`n=${r.touches}`"></span></span></div>
+                  <div class="relative mt-1.5">
+                    <div class="track"><div class="bar bg-accent" :style="`width:${(r.rate / c.conv_max) * 100}%`"></div></div>
+                    <div class="absolute top-1/2 h-px -translate-y-1/2 bg-ink-3/70" :style="`left:${(r.ci_low / c.conv_max) * 100}%; width:${((r.ci_high - r.ci_low) / c.conv_max) * 100}%`"></div>
+                  </div>
+                </li>
+              </template>
+            </ul>
+          </div>
+        </template>
+      </div>
+    </section>
+
+    <!-- Contact data -->
+    <section id="data" class="mt-24 scroll-mt-24" aria-labelledby="data-h">
+      <div class="max-w-[680px]">
+        <h2 id="data-h" class="text-[1.6rem] font-medium tracking-[-0.035em]">Where the contact data came from</h2>
+        <p class="lede mt-2" x-text="`${n(c.run.contacts)} contacts matched a target persona. Providers were tried in order; an address that failed verification fell through to the next one.`"></p>
+      </div>
+      <div class="mt-8 grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <div class="shell lg:col-span-7">
+          <div class="core h-full p-5">
+            <div x-ref="sankey" class="h-[320px] w-full" role="img" aria-label="Flow from email source to email status"></div>
+          </div>
+        </div>
+        <div class="shell lg:col-span-5">
+          <div class="core flex h-full flex-col overflow-x-auto">
+            <table class="tbl">
+              <thead><tr><th>Provider</th><th class="r">Lookups</th><th class="r">Hit rate</th><th class="r">Credits</th></tr></thead>
+              <tbody>
+                <template x-for="p in c.waterfall" :key="p.provider + p.kind">
+                  <tr>
+                    <td><span class="flex items-center gap-2"><i :data-lucide="p.kind === 'phone' ? 'phone' : 'mail'" class="size-3.5 text-ink-3"></i><span x-text="p.provider"></span></span></td>
+                    <td class="r" x-text="n(p.calls)"></td>
+                    <td class="r" x-text="pct(p.calls ? p.hits / p.calls : 0, 0)"></td>
+                    <td class="r" x-text="usd(p.cost)"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+            <p class="mt-auto px-4 py-3 text-[12.5px] text-ink-3" style="box-shadow: inset 0 1px 0 var(--hair)" x-text="`${n(c.run.database)} accounts came from the database; ${n(c.run.feed_resolved)} signal-feed rows were matched to a company.`"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sending health -->
+    <section id="sending" class="mt-24 scroll-mt-24" aria-labelledby="dl-h">
+      <div class="max-w-[680px]">
+        <h2 id="dl-h" class="text-[1.6rem] font-medium tracking-[-0.035em]">Sending health</h2>
+        <p class="lede mt-2" x-text="`Checked every morning against 7-day thresholds. Safe volume today: ${c.deliverability.capacity} emails across ${c.deliverability.mailboxes.length} mailboxes.`"></p>
+      </div>
+      <ul class="mt-8 grid grid-cols-1 gap-3 md:grid-cols-2">
+        <template x-for="a in c.deliverability.alerts" :key="a.target + a.issue">
+          <li class="panel flex gap-3 p-4">
+            <span class="grid size-8 shrink-0 place-items-center rounded-full" :style="`background: color-mix(in srgb, ${statusColor(a.level)} 12%, transparent)`">
+              <i :data-lucide="a.level === 'critical' ? 'octagon-alert' : 'triangle-alert'" class="size-4" :style="`color:${statusColor(a.level)}`"></i>
+            </span>
+            <div class="min-w-0">
+              <p class="text-[13.5px]"><span class="font-medium" x-text="a.target"></span></p>
+              <p class="text-[13px] text-ink-2" x-text="a.issue"></p>
+              <p class="mt-1.5 text-[12.5px] text-ink-3" x-text="`Fix: ${a.action}`"></p>
+            </div>
+          </li>
+        </template>
+        <li x-show="!c.deliverability.alerts.length" class="panel flex items-center gap-3 p-4 text-[13px]">
+          <i data-lucide="circle-check" class="size-4 text-good"></i>All mailboxes and domains are within thresholds.
+        </li>
+      </ul>
+      <div class="mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
+        <div class="shell lg:col-span-5">
+          <div class="core overflow-x-auto">
+            <table class="tbl">
+              <thead><tr><th>Sending domain</th><th>SPF</th><th>DKIM</th><th>DMARC</th></tr></thead>
+              <tbody>
+                <template x-for="dm in c.deliverability.domains" :key="dm.domain">
+                  <tr>
+                    <td class="whitespace-nowrap" x-text="dm.domain"></td>
+                    <template x-for="k in ['spf', 'dkim', 'dmarc']" :key="k">
+                      <td><span class="chip"><span class="size-1.5 rounded-full" :style="`background:${dm[k] ? 'var(--good)' : 'var(--crit)'}`"></span><span x-text="dm[k] ? (k === 'dmarc' && dm.dmarc_note ? 'p=none' : 'set') : 'missing'"></span></span></td>
+                    </template>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="shell lg:col-span-7">
+          <div class="core overflow-x-auto">
+            <table class="tbl min-w-[560px]">
+              <thead><tr><th>Mailbox</th><th>Status</th><th class="r">Bounce 7d</th><th class="r">Inbox 7d</th><th>Bounces, 30 days</th><th class="r">Safe today</th></tr></thead>
+              <tbody>
+                <template x-for="m in c.deliverability.mailboxes" :key="m.mailbox">
+                  <tr>
+                    <td class="whitespace-nowrap" x-text="m.mailbox"></td>
+                    <td><span class="chip"><span class="size-1.5 rounded-full" :style="`background:${statusColor(m.status)}`"></span><span x-text="m.status"></span></span></td>
+                    <td class="r" x-text="pct(m.bounce_rate)"></td>
+                    <td class="r" x-text="pct(m.placement, 0)"></td>
+                    <td x-html="spark(m.trend_bounce)"></td>
+                    <td class="r font-medium" x-text="m.safe_daily"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <p class="mt-3 text-[12.5px] text-ink-3">The dashed line on each trend is the 4% bounce limit where a mailbox is paused.</p>
+    </section>
+
+    <!-- Accounts -->
+    <section class="mt-24" aria-labelledby="acc-h">
+      <div class="max-w-[680px]">
+        <h2 id="acc-h" class="text-[1.6rem] font-medium tracking-[-0.035em]">Accounts to call this week</h2>
+        <p class="lede mt-2">Tier A accounts, highest priority first. Each carries the reason to reach out now, so the SDR opens with that instead of the product.</p>
+      </div>
+      <div class="shell mt-8">
+        <div class="core overflow-x-auto">
+          <table class="tbl min-w-[880px]">
+            <thead><tr><th>Account</th><th class="r">Staff</th><th class="r">Priority</th><th>Why now</th><th>Found in</th></tr></thead>
+            <tbody>
+              <template x-for="a in c.top_accounts" :key="a.name">
+                <tr>
+                  <td>
+                    <div class="flex items-center gap-3">
+                      <span class="grid size-8 shrink-0 place-items-center rounded-[10px] bg-sunk text-[12px] font-medium text-ink-2" x-text="a.name.split(' ').map((x) => x[0]).join('').slice(0, 2)"></span>
+                      <div><p class="font-medium whitespace-nowrap" x-text="a.name"></p><p class="text-[12px] text-ink-3" x-text="`${a.industry}, ${a.country}`"></p></div>
+                    </div>
+                  </td>
+                  <td class="r" x-text="a.employees || '–'"></td>
+                  <td class="r font-medium" x-text="Math.round(a.priority)"></td>
+                  <td class="min-w-[300px] text-ink-2" x-text="a.why_now"></td>
+                  <td><span class="pill"><i :data-lucide="a.signal_only ? 'rss' : 'database'" class="size-3.5"></i><span x-text="a.signal_only ? 'Signal feed only' : 'Database'"></span></span></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <p class="mt-3 flex items-center gap-2 text-[12.5px] text-ink-3"><i data-lucide="download" class="size-3.5"></i><span x-text="`Full lists: output/${c.slug}/email_campaign.csv, call_list.csv and suppressed_accounts.csv`"></span></p>
+    </section>
+
+    <footer class="mt-24 flex flex-wrap items-center justify-between gap-3 pt-6 text-[12.5px] text-ink-3" style="box-shadow: inset 0 1px 0 var(--hair)">
+      <span x-text="`Built ${data.generated}.`"></span>
+      <span>Simulated market: every company is fictional.</span>
+    </footer>
+  </main>
+</div>
+
+<script>/*__JS__*/</script>
+</body>
+</html>

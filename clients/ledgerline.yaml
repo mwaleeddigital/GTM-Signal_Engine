@@ -1,0 +1,34 @@
+# Client: accounts-payable automation SaaS selling into Australia and New Zealand.
+client: ledgerline
+name: Ledgerline
+market: APAC
+offering: >
+  Accounts-payable automation for mid-market companies: invoice capture, approval
+  workflows and supplier payments that sit on top of Xero, MYOB or NetSuite.
+
+icp:
+  countries: [AU, NZ]
+  employees: [50, 1000]
+  industries:            # industry: fit points (0-40)
+    wholesale: 40
+    manufacturing: 35
+    logistics: 30
+    construction: 25
+    retail: 15
+  tech_any: [xero, myob, netsuite]     # +10 if any present
+  exclude_industries: [accounting firm, government]
+
+personas:                # matched in order; first hit wins
+  - name: Finance leader
+    titles: [cfo, chief financial, finance director, head of finance]
+    weight: 10
+  - name: Finance operator
+    titles: [financial controller, finance manager, accounts payable, ap lead]
+    weight: 7
+
+signals:                 # type: [points, half-life in days]
+  hiring_ap_role: [30, 45]
+  new_finance_leader: [25, 120]
+  erp_migration: [25, 90]
+  funding: [10, 120]
+  new_location: [10, 90]

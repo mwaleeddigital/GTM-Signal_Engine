@@ -1,0 +1,37 @@
+# Client: workforce scheduling for multi-site hospitality and retail in Europe.
+client: shiftwise
+name: Shiftwise
+market: EMEA
+offering: >
+  Staff scheduling, time tracking and labour-cost forecasting for multi-site
+  hospitality and retail operators, replacing spreadsheets and paper rotas.
+
+icp:
+  countries: [GB, DE, NL, IE]
+  employees: [80, 5000]
+  industries:
+    hospitality: 40
+    restaurants: 40
+    retail: 30
+    leisure: 25
+    healthcare: 15
+  tech_any: [spreadsheets, deputy, planday]
+  exclude_industries: [staffing agency]
+
+personas:
+  - name: Operations leader
+    titles: [coo, chief operating, operations director, head of operations]
+    weight: 10
+  - name: People leader
+    titles: [hr director, head of people, people director, hr manager]
+    weight: 7
+  - name: Area manager
+    titles: [area manager, regional manager]
+    weight: 4
+
+signals:
+  new_location: [30, 60]
+  hiring_shift_managers: [25, 45]
+  regulation_change: [15, 180]
+  new_ops_leader: [20, 120]
+  funding: [10, 120]

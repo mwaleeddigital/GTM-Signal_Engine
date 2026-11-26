@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+.env
+data/
+output/
+clients/*.bak
+clients/*.draft.yaml
+frontend/node_modules/
+frontend/dist/tailwind.css

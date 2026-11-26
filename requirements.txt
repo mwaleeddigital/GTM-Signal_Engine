@@ -1,0 +1,6 @@
+requests>=2.31
+PyYAML>=6.0
+python-dotenv>=1.0
+pytest>=8.0
+# optional: real MX / SPF / DKIM / DMARC lookups when LIVE_DNS=1
+# dnspython>=2.6

@@ -1,0 +1,17 @@
+name: Daily deliverability check
+# Runs every morning so problems are caught before the day's sends, not after.
+on:
+  schedule: [{ cron: "23 5 * * *" }]
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip }
+      - run: pip install -r requirements.txt
+      - run: python scripts/simulate_world.py
+      - run: python -m signal_engine.cli deliverability | tee deliverability.txt
+      - name: Fail the run if any alert is critical
+        run: "! grep -q CRITICAL deliverability.txt"
